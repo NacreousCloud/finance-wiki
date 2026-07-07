@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}대시보드 · finance-wiki{% endblock %}
+{% block content %}
+<h1>대시보드</h1>
+
+<div class="grid cols3">
+  <div class="card">
+    <h2>수집 현황</h2>
+    <div class="statrow">
+      <div><div class="stat">{{ counts.total }}</div><div class="muted">전체 기사</div></div>
+      {% for k, v in counts.by_source.items() %}
+      <div><div class="stat">{{ v }}</div><div class="muted">{{ k }}</div></div>
+      {% endfor %}
+    </div>
+    <table style="margin-top:10px">
+      {% for d in counts.by_date[:5] %}
+      <tr><td><a href="/news?date={{ d.date }}">{{ d.date }}</a></td><td>{{ d.n }}건</td></tr>
+      {% endfor %}
+    </table>
+    <div class="muted" style="margin-top:8px">
+      처리 상태: {% for k, v in counts.by_status.items() %}<span class="badge">{{ k }} {{ v }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>수동 수집</h2>
+    <div id="run-state" class="muted">
+      {% if state.running %}<span class="spin">⟳</span> 실행 중: {{ state.phase }} {{ state.detail }}{% else %}대기{% endif %}
+    </div>
+    <form id="run-form" class="inline" style="margin-top:10px">
+      <label class="f">대상 날짜 (빈칸=최신)
+        <input type="date" name="target_date" value="{{ yesterday }}"></label>
+      <label class="f">소스당 개수
+        <input type="number" name="per_source_limit" value="{{ cfg.scraping.per_source_limit }}" style="width:80px"></label>
+      <label class="f">LLM 처리
+        <select name="do_llm"><option value="true">포함</option><option value="false">수집만</option></select></label>
+      <button type="submit" {{ 'disabled' if state.running }}>수집 실행</button>
+    </form>
+    <h2 style="margin-top:18px">LLM 토큰 사용량</h2>
+    <div class="muted">입력 {{ "{:,}".format(usage.input_tokens) }} · 출력 {{ "{:,}".format(usage.output_tokens) }} · {{ usage.calls }}회 호출</div>
+    <table>
+      {% for s in usage.by_stage %}
+      <tr><td>{{ s.stage }}</td><td>in {{ "{:,}".format(s.input_tokens) }}</td>
+          <td>out {{ "{:,}".format(s.output_tokens) }}</td><td>{{ s.calls }}콜</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>스케줄</h2>
+    <form method="post" action="/config/schedule" class="inline">
+      <label class="f">일 실행 횟수
+        <input type="number" name="runs_per_day" min="1" max="12" value="{{ cfg.scraping.runs_per_day }}" style="width:70px"></label>
+      <label class="f">실행 시각 (쉼표구분)
+        <input name="run_hours" value="{{ cfg.scraping.run_hours | join(',') }}" style="width:110px"></label>
+      <label class="f">소스당 기본 개수
+        <input type="number" name="per_source_limit" value="{{ cfg.scraping.per_source_limit }}" style="width:80px"></label>
+      <button type="submit" class="ghost">저장</button>
+    </form>
+    <div class="muted" style="margin-top:8px">다음 실행: {{ next_runs | join(' · ') or '—' }}</div>
+    <h2 style="margin-top:18px">최근 브리핑</h2>
+    <ul style="margin:0; padding-left:18px">
+      {% for b in briefings %}<li><a href="/wiki/{{ b }}">{{ b.split('/')[-1] }}</a></li>
+      {% else %}<li class="muted">아직 없음</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+<h2 style="margin-top:26px">관심 기업</h2>
+<div class="grid cols2">
+  {% for c in companies %}
+  <div class="card comp-card">
+    <div style="display:flex; justify-content:space-between; align-items:baseline">
+      <h2 style="margin:0"><a href="/companies/{{ c.cfg.slug }}">{{ c.cfg.name }}</a>
+        <span class="muted">{{ c.cfg.ticker }}</span></h2>
+      {% if c.price is not none %}
+      <div class="price {{ 'up' if c.change and c.change > 0 else 'down' if c.change and c.change < 0 }}">
+        {{ "{:,.2f}".format(c.price) }}
+        {% if c.change is not none %}<small>({{ '+' if c.change > 0 }}{{ c.change }}%)</small>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div style="margin-top:8px">
+      <span class="badge">기사 {{ c.n_articles }}</span>
+      <span class="badge pos">호재 {{ c.pos }}</span>
+      <span class="badge neg">악재 {{ c.neg }}</span>
+      {% if c.has_wiki %}<a href="/companies/{{ c.cfg.slug }}">위키 페이지 →</a>
+      {% else %}<span class="muted">위키 페이지 미생성</span>{% endif %}
+    </div>
+    <form method="post" action="/config/companies/{{ c.cfg.slug }}/delete" style="margin-top:8px"
+          onsubmit="return confirm('{{ c.cfg.name }} 을(를) 관심 기업에서 제거할까요?')">
+      <button class="ghost" style="font-size:12px; padding:3px 10px">제거</button>
+    </form>
+  </div>
+  {% endfor %}
+  <div class="card">
+    <h2>관심 기업 추가</h2>
+    <form method="post" action="/config/companies" class="inline">
+      <label class="f">이름 <input name="name" required style="width:110px"></label>
+      <label class="f">슬러그 <input name="slug" required style="width:130px" placeholder="samsung-electronics"></label>
+      <label class="f">티커 <input name="ticker" required style="width:100px" placeholder="005930.KS"></label>
+      <label class="f">별칭(쉼표) <input name="aliases" style="width:150px"></label>
+      <button type="submit" class="ghost">추가</button>
+    </form>
+  </div>
+</div>
+
+<h2 style="margin-top:26px">수집 소스</h2>
+<div class="grid cols3">
+  {% for s in cfg.sources %}
+  <div class="card">
+    <h2>{{ s.name }} <span class="muted">{{ s.key }}</span></h2>
+    <form method="post" action="/config/sources">
+      <input type="hidden" name="source_key" value="{{ s.key }}">
+      <textarea name="list_urls" rows="{{ [s.list_urls | length, 3] | max }}" style="width:100%; font-size:12px">{{ s.list_urls | join('\n') }}</textarea>
+      <button type="submit" class="ghost" style="margin-top:6px">저장</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+
+<h2 style="margin-top:26px">최근 실행</h2>
+<div class="card">
+  <table>
+    <tr><th>#</th><th>종류</th><th>시작</th><th>종료</th><th>상태</th><th>상세</th></tr>
+    {% for r in runs %}
+    <tr><td>{{ r.id }}</td><td>{{ r.kind }}</td><td>{{ r.started_at }}</td>
+        <td>{{ r.finished_at or '' }}</td>
+        <td><span class="badge {{ 'pos' if r.status == 'error' }}">{{ r.status }}</span></td>
+        <td class="muted" style="max-width:420px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">
+          {{ r.detail.get('error') or r.detail.get('collect', {}).get('sources') or r.detail }}</td></tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">아직 실행 이력 없음</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<script>
+document.getElementById('run-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const r = await fetch('/api/run', { method: 'POST', body: fd });
+  if (r.status === 409) { alert('이미 실행 중입니다'); return; }
+  poll();
+});
+async function poll() {
+  const el = document.getElementById('run-state');
+  const r = await fetch('/api/run/state'); const s = await r.json();
+  if (s.running) {
+    el.innerHTML = '<span class="spin">⟳</span> 실행 중: ' + s.phase + ' ' + (s.detail || '');
+    setTimeout(poll, 2000);
+  } else if (s.last_result) {
+    el.textContent = s.last_result.ok ? '완료 — 새로고침하세요' : '실패: ' + s.last_result.error;
+    setTimeout(() => location.reload(), 1200);
+  } else { el.textContent = '대기'; }
+}
+{% if state.running %}poll();{% endif %}
+</script>
+{% endblock %}

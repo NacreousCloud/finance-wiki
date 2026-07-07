@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ comp.name }} · finance-wiki{% endblock %}
+{% block content %}
+<h1>{{ comp.name }} <span class="muted" style="font-size:15px">{{ comp.ticker }}</span></h1>
+
+<div class="card" style="margin-bottom:16px">
+  <h2>주가 (1년)</h2>
+  <div id="chart" class="chart-box"></div>
+</div>
+
+<div class="grid cols2">
+  <div class="card md">
+    {% if html %}{{ html | safe }}
+    {% else %}<p class="muted">위키 페이지가 아직 없습니다. 관련 기사 수집·LLM 처리 후 생성됩니다.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>관련 기사 ({{ articles | length }})</h2>
+    {% for a in articles %}
+    <div class="news-row">
+      <div style="flex:1">
+        <div class="t"><a href="/news/{{ a.id }}">{{ a.title }}</a></div>
+        <div class="lead">{{ a.summary or a.one_liner or a.lead }}</div>
+        <div>
+          <span class="badge {{ 'pos' if a.sentiments.get(comp.name) == '호재' else 'neg' if a.sentiments.get(comp.name) == '악재' }}">{{ a.sentiments.get(comp.name, '미판정') }}</span>
+          <span class="muted">{{ a.published_at }}</span>
+        </div>
+      </div>
+    </div>
+    {% else %}<p class="muted">관련 기사 없음</p>{% endfor %}
+  </div>
+</div>
+
+<script src="/static/echarts.min.js"></script>
+<script>
+fetch('/api/stocks/{{ comp.ticker }}').then(r => r.ok ? r.json() : null).then(data => {
+  const el = document.getElementById('chart');
+  if (!data) { el.innerHTML = '<p class="muted">주가 데이터 없음 — 대시보드에서 수집을 실행하세요.</p>'; return; }
+  const chart = echarts.init(el);
+  chart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    grid: [{ left: 60, right: 20, top: 20, height: '62%' },
+           { left: 60, right: 20, top: '78%', height: '14%' }],
+    xAxis: [{ type: 'category', data: data.ohlcv.map(r => r[0]), gridIndex: 0 },
+            { type: 'category', data: data.ohlcv.map(r => r[0]), gridIndex: 1, axisLabel: { show: false } }],
+    yAxis: [{ scale: true, gridIndex: 0 }, { gridIndex: 1, axisLabel: { show: false } }],
+    dataZoom: [{ type: 'inside', xAxisIndex: [0, 1] }, { type: 'slider', xAxisIndex: [0, 1], top: '94%' }],
+    series: [
+      { name: data.name, type: 'candlestick', gridIndex: 0,
+        data: data.ohlcv.map(r => [r[1], r[4], r[3], r[2]]),
+        itemStyle: { color: '#d3382c', color0: '#1a66d0', borderColor: '#d3382c', borderColor0: '#1a66d0' } },
+      { name: '거래량', type: 'bar', xAxisIndex: 1, yAxisIndex: 1,
+        data: data.ohlcv.map(r => r[5]), itemStyle: { color: '#9db3cc' } },
+    ],
+  });
+  window.addEventListener('resize', () => chart.resize());
+});
+</script>
+{% endblock %}

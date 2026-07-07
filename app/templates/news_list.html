@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}뉴스 · finance-wiki{% endblock %}
+{% block content %}
+<h1>뉴스 뷰어</h1>
+<div class="card" style="margin-bottom:16px">
+  <form method="get" action="/news" class="inline">
+    <label class="f">날짜
+      <select name="date">
+        <option value="">전체</option>
+        {% for d in dates %}<option value="{{ d }}" {{ 'selected' if filters.date == d }}>{{ d }}</option>{% endfor %}
+      </select></label>
+    <label class="f">섹션
+      <select name="source">
+        <option value="">전체</option>
+        {% for s in cfg.sources %}<option value="{{ s.key }}" {{ 'selected' if filters.source == s.key }}>{{ s.name }}</option>{% endfor %}
+      </select></label>
+    <label class="f">기업
+      <select name="company">
+        <option value="">전체</option>
+        {% for c in cfg.companies %}<option value="{{ c.name }}" {{ 'selected' if filters.company == c.name }}>{{ c.name }}</option>{% endfor %}
+      </select></label>
+    <label class="f">검색 <input name="q" value="{{ filters.q }}" placeholder="제목/리드"></label>
+    <button type="submit">필터</button>
+    {% if filters.tag %}<span class="badge">태그: {{ filters.tag }} <a href="/news">×</a></span>{% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <div class="muted">{{ articles | length }}건</div>
+  {% for a in articles %}
+  <div class="news-row">
+    {% if a.thumb %}<img class="thumb" src="{{ a.thumb }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+    <div style="flex:1">
+      <div class="t"><a href="/news/{{ a.id }}">{{ a.title }}</a></div>
+      <div class="lead">{{ a.one_liner or a.lead }}</div>
+      <div>
+        <span class="badge src">{{ a.source_key }}</span>
+        {% if a.importance %}<span class="badge imp{{ a.importance }}">중요도 {{ a.importance }}</span>{% endif %}
+        {% for t in a.tags %}<a href="/news?tag={{ t }}"><span class="badge">{{ t }}</span></a>{% endfor %}
+        {% for cname in a.companies %}
+          <span class="badge {{ 'pos' if a.sentiments.get(cname) == '호재' else 'neg' if a.sentiments.get(cname) == '악재' }}">{{ cname }}{% if a.sentiments.get(cname) %} · {{ a.sentiments.get(cname) }}{% endif %}</span>
+        {% endfor %}
+        <span class="muted">{{ a.published_at }}</span>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p class="muted">기사 없음 — 대시보드에서 수집을 실행하세요.</p>
+  {% endfor %}
+</div>
+{% endblock %}

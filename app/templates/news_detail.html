@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title }} · finance-wiki{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="muted"><a href="/news">← 뉴스 목록</a></div>
+  <h1 style="margin-top:10px">{{ a.title }}</h1>
+  <div style="margin-bottom:14px">
+    <span class="badge src">{{ a.source_key }}</span>
+    {% if a.importance %}<span class="badge imp{{ a.importance }}">중요도 {{ a.importance }}</span>{% endif %}
+    {% for t in a.tags %}<span class="badge">{{ t }}</span>{% endfor %}
+    {% for cname in a.companies %}<span class="badge {{ 'pos' if a.sentiments.get(cname) == '호재' else 'neg' if a.sentiments.get(cname) == '악재' }}">{{ cname }}{% if a.sentiments.get(cname) %} · {{ a.sentiments.get(cname) }}{% endif %}</span>{% endfor %}
+    <span class="muted">{{ a.published_at }} · <a href="{{ a.url }}" target="_blank" rel="noopener">원문 보기 ↗</a></span>
+  </div>
+  {% if a.summary %}
+  <blockquote class="md" style="background:#f0f5fc; padding:10px 16px; border-left:3px solid var(--accent); border-radius:0 8px 8px 0">
+    <b>AI 요약</b> — {{ a.summary }}
+  </blockquote>
+  {% endif %}
+  <div class="article-body">{{ body_html | safe }}</div>
+</div>
+{% endblock %}

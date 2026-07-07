@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}위키 · finance-wiki{% endblock %}
+{% block content %}
+<div class="wiki-layout">
+  <aside class="wiki-side card">
+    <div><a href="/wiki">📚 인덱스</a> · <a href="/wiki/log">로그</a></div>
+    {% set cats = {'daily': '일일 브리핑', 'companies': '기업', 'root': '기타'} %}
+    {% for cat in ['daily', 'companies', 'root'] %}
+      {% set items = pages | selectattr('category', 'equalto', cat) | list %}
+      {% if items %}
+      <div class="cat">{{ cats[cat] }}</div>
+      {% for p in (items | sort(attribute='path', reverse=(cat == 'daily')))[:20] %}
+      <div><a href="/wiki/{{ p.path }}">{{ p.title }}</a></div>
+      {% endfor %}
+      {% endif %}
+    {% endfor %}
+  </aside>
+  <div class="card md">
+    {{ html | safe }}
+  </div>
+</div>
+{% endblock %}

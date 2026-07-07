@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}차트 · finance-wiki{% endblock %}
+{% block content %}
+<h1>차트</h1>
+<div class="card">
+  <div class="tabs" id="tabs">
+    {% for s in series %}
+    <button data-ticker="{{ s.ticker }}" data-name="{{ s.name }}" data-kind="{{ s.kind }}"
+            class="{{ 'on' if loop.first }}">{{ s.name }}</button>
+    {% endfor %}
+    <button id="refresh" class="ghost" style="margin-left:auto">↻ 데이터 갱신</button>
+  </div>
+  <div id="chart" class="chart-box"></div>
+  <div id="msg" class="muted"></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>주요 지수 비교 (정규화, 1년)</h2>
+  <div id="compare" class="chart-box" style="height:340px"></div>
+</div>
+
+<script src="/static/echarts.min.js"></script>
+<script>
+const chartEl = echarts.init(document.getElementById('chart'));
+const cmpEl = echarts.init(document.getElementById('compare'));
+window.addEventListener('resize', () => { chartEl.resize(); cmpEl.resize(); });
+
+async function loadSeries(ticker) {
+  const r = await fetch('/api/stocks/' + encodeURIComponent(ticker));
+  return r.ok ? r.json() : null;
+}
+
+async function showMain(ticker, name) {
+  const data = await loadSeries(ticker);
+  const msg = document.getElementById('msg');
+  if (!data) { msg.textContent = ticker + ' 데이터 없음 — ↻ 데이터 갱신을 눌러주세요'; chartEl.clear(); return; }
+  msg.textContent = '최종 갱신: ' + data.updated_at;
+  chartEl.setOption({
+    title: { text: name + ' (' + ticker + ')', left: 8, textStyle: { fontSize: 14 } },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    grid: [{ left: 65, right: 20, top: 40, height: '58%' },
+           { left: 65, right: 20, top: '76%', height: '13%' }],
+    xAxis: [{ type: 'category', data: data.ohlcv.map(r => r[0]) },
+            { type: 'category', data: data.ohlcv.map(r => r[0]), gridIndex: 1, axisLabel: { show: false } }],
+    yAxis: [{ scale: true }, { gridIndex: 1, axisLabel: { show: false } }],
+    dataZoom: [{ type: 'inside', xAxisIndex: [0, 1] }, { type: 'slider', xAxisIndex: [0, 1], top: '93%' }],
+    series: [
+      { name: name, type: 'candlestick', data: data.ohlcv.map(r => [r[1], r[4], r[3], r[2]]),
+        itemStyle: { color: '#d3382c', color0: '#1a66d0', borderColor: '#d3382c', borderColor0: '#1a66d0' } },
+      { name: '거래량', type: 'bar', xAxisIndex: 1, yAxisIndex: 1,
+        data: data.ohlcv.map(r => r[5]), itemStyle: { color: '#9db3cc' } },
+    ],
+  }, true);
+}
+
+async function showCompare() {
+  const buttons = [...document.querySelectorAll('#tabs button[data-kind="index"]')];
+  const series = [];
+  let axis = null;
+  for (const b of buttons) {
+    const d = await loadSeries(b.dataset.ticker);
+    if (!d || !d.ohlcv.length) continue;
+    const base = d.ohlcv[0][4];
+    if (!axis) axis = d.ohlcv.map(r => r[0]);
+    series.push({ name: d.name, type: 'line', showSymbol: false, smooth: true,
+                  data: d.ohlcv.map(r => +(r[4] / base * 100).toFixed(2)) });
+  }
+  if (!series.length) { cmpEl.clear(); return; }
+  cmpEl.setOption({
+    tooltip: { trigger: 'axis' }, legend: { top: 0 },
+    grid: { left: 55, right: 20, top: 34, bottom: 30 },
+    xAxis: { type: 'category', data: axis },
+    yAxis: { scale: true, name: '기준=100' },
+    series,
+  }, true);
+}
+
+document.getElementById('tabs').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-ticker]');
+  if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  showMain(b.dataset.ticker, b.dataset.name);
+});
+
+document.getElementById('refresh').addEventListener('click', async (e) => {
+  e.target.disabled = true; e.target.textContent = '갱신 중…';
+  await fetch('/api/stocks/refresh', { method: 'POST' });
+  location.reload();
+});
+
+const first = document.querySelector('#tabs button[data-ticker]');
+if (first) showMain(first.dataset.ticker, first.dataset.name);
+showCompare();
+</script>
+{% endblock %}

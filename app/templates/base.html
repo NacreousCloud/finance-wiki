@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}finance-wiki{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">📈 finance-wiki</a>
+  <nav>
+    <a href="/" class="{{ 'on' if active=='dashboard' }}">대시보드</a>
+    <a href="/news" class="{{ 'on' if active=='news' }}">뉴스</a>
+    <a href="/wiki" class="{{ 'on' if active=='wiki' }}">위키</a>
+    {% for c in cfg.companies %}
+    <a href="/companies/{{ c.slug }}" class="{{ 'on' if active=='companies' }}">{{ c.name }}</a>
+    {% endfor %}
+    <a href="/charts" class="{{ 'on' if active=='charts' }}">차트</a>
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

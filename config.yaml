@@ -1,0 +1,57 @@
+scraping:
+  runs_per_day: 2          # 하루 실행 횟수 (대시보드에서 변경)
+  run_hours: [7, 18]       # 실행 시각 (KST, runs_per_day 개수만큼 사용)
+  per_source_limit: 50     # 소스(섹션)당 수집 기사 수
+  request_delay: 0.4       # 요청 간 딜레이(초)
+  max_pages: 40            # 소스당 최대 페이지 탐색 수
+
+sources:
+  - key: economy
+    name: 경제
+    list_urls:
+      - https://www.hankyung.com/all-news-economy
+  - key: koreamarket
+    name: 증권(코리아마켓)
+    list_urls:
+      - https://www.hankyung.com/koreamarket/news/all-news
+  - key: globalmarket
+    name: 글로벌마켓
+    list_urls:
+      - https://www.hankyung.com/globalmarket/news-wallstreet-now
+      - https://www.hankyung.com/globalmarket/global-issues
+      - https://www.hankyung.com/globalmarket/global-macro
+      - https://www.hankyung.com/globalmarket/global-industry
+      - https://www.hankyung.com/globalmarket/global-equity-market
+      - https://www.hankyung.com/globalmarket/global-bond-market
+      - https://www.hankyung.com/globalmarket/global-forex-market
+      - https://www.hankyung.com/globalmarket/global-commodities
+
+companies:
+  - name: 삼성전자
+    slug: samsung-electronics
+    ticker: "005930.KS"
+    aliases: [삼성전자, 삼전]
+    links:
+      - https://markets.hankyung.com/stock/005930
+  - name: 알파벳 A
+    slug: alphabet-a
+    ticker: "GOOGL"
+    aliases: [알파벳, 구글, Alphabet, Google, GOOGL, 구글의]
+    links:
+      - https://www.hankyung.com/globalmarket/equities/americas/googl
+
+indices:
+  - { name: 코스피, ticker: "^KS11" }
+  - { name: 코스닥, ticker: "^KQ11" }
+  - { name: 나스닥, ticker: "^IXIC" }
+  - { name: "S&P 500", ticker: "^GSPC" }
+
+llm:
+  mode: auto               # auto | sdk | cli
+  model_sdk: claude-sonnet-5
+  model_cli: sonnet
+  triage_batch: 50         # Stage A 배치 크기
+  summary_batch: 8         # Stage B 배치 크기
+  max_lead_chars: 200      # 트리아지에 보내는 리드 길이
+  max_body_chars: 3000     # 요약에 보내는 본문 길이
+  importance_threshold: 4  # 이 값 이상이면 기업 무관해도 Stage B 요약
