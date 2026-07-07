@@ -57,8 +57,8 @@ def dashboard(request: Request):
                            "has_wiki": wiki.read_page(f'companies/{c["slug"]}') is not None})
     briefings = sorted(
         [p["path"] for p in wiki.list_pages() if p["category"] == "daily"], reverse=True)[:7]
-    return templates.TemplateResponse("dashboard.html", {
-        "request": request, "cfg": cfg, "counts": db.counts(),
+    return templates.TemplateResponse(request, "dashboard.html", {
+        "cfg": cfg, "counts": db.counts(),
         "runs": db.recent_runs(8), "usage": db.usage_summary(),
         "state": jobs.get_state(), "next_runs": scheduler.next_runs(),
         "companies": comp_cards, "briefings": briefings,
@@ -138,8 +138,8 @@ def news_list(request: Request, date: str = "", source: str = "", company: str =
                             company=company or None, q=q or None, limit=300)
     if tag:
         arts = [a for a in arts if tag in a["tags"]]
-    return templates.TemplateResponse("news_list.html", {
-        "request": request, "cfg": cfg, "articles": arts,
+    return templates.TemplateResponse(request, "news_list.html", {
+        "cfg": cfg, "articles": arts,
         "dates": db.dates_with_articles()[:14],
         "filters": {"date": date, "source": source, "company": company, "q": q, "tag": tag},
         "active": "news",
@@ -154,8 +154,8 @@ def news_detail(request: Request, aid: int):
     if not a:
         raise HTTPException(404)
     raw = load_raw(a["raw_path"]) if a["raw_path"] else None
-    return templates.TemplateResponse("news_detail.html", {
-        "request": request, "cfg": cfg, "a": a,
+    return templates.TemplateResponse(request, "news_detail.html", {
+        "cfg": cfg, "a": a,
         "body_html": (raw or {}).get("body_html", "<p>(본문 없음)</p>"),
         "active": "news",
     })
@@ -173,8 +173,8 @@ def wiki_view(request: Request, path: str = "index"):
         content = wiki.read_page("index") or "# 위키 인덱스\n\n(아직 페이지 없음)"
     if content is None:
         raise HTTPException(404, f"위키 페이지 없음: {path}")
-    return templates.TemplateResponse("wiki.html", {
-        "request": request, "cfg": cfg, "path": path,
+    return templates.TemplateResponse(request, "wiki.html", {
+        "cfg": cfg, "path": path,
         "html": render_md(content, cfg), "pages": wiki.list_pages(),
         "active": "wiki",
     })
@@ -190,8 +190,8 @@ def company_view(request: Request, slug: str):
         raise HTTPException(404)
     content = wiki.read_page(f"companies/{slug}")
     arts = db.list_articles(company=comp["name"], limit=50)
-    return templates.TemplateResponse("company.html", {
-        "request": request, "cfg": cfg, "comp": comp,
+    return templates.TemplateResponse(request, "company.html", {
+        "cfg": cfg, "comp": comp,
         "html": render_md(content, cfg) if content else None,
         "articles": arts, "active": "companies",
     })
@@ -206,8 +206,8 @@ def charts(request: Request):
               for c in cfg.get("companies", [])]
     series += [{"ticker": i["ticker"], "name": i["name"], "kind": "index"}
                for i in cfg.get("indices", [])]
-    return templates.TemplateResponse("charts.html", {
-        "request": request, "cfg": cfg, "series": series, "active": "charts",
+    return templates.TemplateResponse(request, "charts.html", {
+        "cfg": cfg, "series": series, "active": "charts",
     })
 
 

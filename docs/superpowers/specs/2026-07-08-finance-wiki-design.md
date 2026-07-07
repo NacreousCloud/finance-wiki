@@ -80,6 +80,12 @@ finance-wiki/
 - 주가 한경 API 실패: yfinance 자동 폴백
 - 개발 지장 수준 장애: 해당 기능 중단, 잔여 작업 마무리 후 보고 (사용자 지시)
 
+## 구현 노트 (2026-07-08 완료 후 기록)
+
+- 한경 markets API는 전 엔드포인트 토큰 인가(403) → 주가 데이터 **yfinance 단독** 확정
+- 목록 수집 실 URL: `all-news-economy` / `koreamarket/news/all-news` / globalmarket 하위 8개 뉴스 페이지 (`?page=N`, 쿠키+리퍼러 필수)
+- CLI 모드(claude -p)는 콜당 ~45k 입력 토큰 오버헤드 (CLI 자체 시스템 프롬프트, 대부분 캐시) — 토큰 최소화 관점에서 SDK(ANTHROPIC_API_KEY) 모드 권장
+
 ## 자체 판단 사항 (보고 대상)
 
 - 기사 이미지 로컬 다운로드 (핫링크 referer 차단 리스크 회피)

@@ -30,10 +30,13 @@ def fetch_history(ticker: str, name: str, period: str = "1y") -> dict | None:
             return None
         rows = []
         for idx, r in df.iterrows():
+            o, h, l, c = (float(r["Open"]), float(r["High"]),
+                          float(r["Low"]), float(r["Close"]))
+            if any(v != v for v in (o, h, l, c)):  # NaN 행 스킵 (JSON 비호환)
+                continue
             rows.append([
                 idx.strftime("%Y-%m-%d"),
-                round(float(r["Open"]), 4), round(float(r["High"]), 4),
-                round(float(r["Low"]), 4), round(float(r["Close"]), 4),
+                round(o, 4), round(h, 4), round(l, 4), round(c, 4),
                 int(r["Volume"]) if r["Volume"] == r["Volume"] else 0,
             ])
         data = {
