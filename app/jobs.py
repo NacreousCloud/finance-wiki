@@ -2,7 +2,7 @@
 import logging
 import threading
 import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import config, db
@@ -83,8 +83,12 @@ def full_run(target_date: str | None = None, per_source_limit: int | None = None
         result["collect"] = collect(cfg, target_date, per_source_limit)
         if do_llm:
             _set("llm", "processing")
-            dates = result["collect"]["dates"] or (
-                [target_date] if target_date else [datetime.now(KST).strftime("%Y-%m-%d")])
+            # 브리핑/기업 페이지는 기준일(전일~당일)만 대상. 보조 수집이 물어온
+            # 옛 발행일 기사마다 브리핑을 생성하면 LLM 콜이 날짜 수만큼 폭증한다
+            # (실제 발생: 발행일 46개 → 브리핑 46콜). 옛 기사는 트리아지/요약만 된다.
+            ref = target_date or datetime.now(KST).strftime("%Y-%m-%d")
+            cutoff = (datetime.strptime(ref, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+            dates = sorted({d for d in result["collect"]["dates"] if d >= cutoff} | {ref})
             result["llm"] = pipeline.process_all(cfg, dates)
         db.finish_run(rid, "ok", result)
         return result
