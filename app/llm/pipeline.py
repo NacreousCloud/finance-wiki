@@ -7,6 +7,7 @@
 - 기업 페이지: 현재 페이지 + 신규 요약만
 """
 import logging
+import re
 
 from .. import db
 from ..config import SCHEMA_PATH
@@ -40,6 +41,20 @@ SUMMARY_SYSTEM = """너는 경제 뉴스 요약 엔진이다. 기사들(id, 제�
 
 출력 형식 (JSON 배열만):
 [{{"id": 1, "summary": "...", "sentiments": {{"삼성전자": "호재"}}}}]"""
+
+
+def _clean_md(md: str) -> str:
+    """코드펜스 제거 + 첫 `# ` 제목 이전의 LLM 메타 코멘트 제거.
+
+    모델이 '마크다운만 출력' 규칙을 어기고 판단 근거를 서두에 붙이는
+    경우가 있어(기업 페이지에서 실제 발생) 코드로 방어한다.
+    """
+    md = md.strip()
+    md = md.removeprefix("```markdown").removeprefix("```").removesuffix("```").strip()
+    m = re.search(r"^# \S", md, flags=re.M)
+    if m and m.start() > 0:
+        md = md[m.start():]
+    return md.strip()
 
 
 def _schema_excerpt(section: str) -> str:
@@ -167,7 +182,7 @@ def daily_briefing(cfg: dict, client: LLMClient, date: str) -> bool:
     except LLMError as e:
         log.error("briefing failed: %s", e)
         return False
-    md = md.removeprefix("```markdown").removeprefix("```").removesuffix("```").strip()
+    md = _clean_md(md)
     wiki.write_page(f"daily/{date}", md, f"daily briefing {date} ({len(arts)} articles)")
     return True
 
@@ -192,14 +207,16 @@ def update_company_pages(cfg: dict, client: LLMClient, date: str) -> dict:
                   "필수: 다음 섹션 헤더를 정확히 이 순서·이 표기로 모두 포함하라 — "
                   "`## 개요`, `## 현재 상황`, `### 호재`, `### 악재`, `### 중립/참고`, "
                   "`## 주요 뉴스`, `## 전망`. 해당 항목이 없으면 섹션 아래 '- (해당 없음)' 한 줄을 쓴다. "
-                  "임의로 섹션을 추가·개명·생략하지 마라.\n\n" + schema)
+                  "임의로 섹션을 추가·개명·생략하지 마라. "
+                  "출력 첫 줄은 반드시 `# <기업명>` 제목이다. 페이지 앞뒤에 설명·판단 근거·"
+                  "코멘트를 붙이지 마라. 기업과 무관한 기사는 조용히 무시하고 페이지에 "
+                  "언급하지 마라.\n\n" + schema)
         prompt = (f"기업: {comp['name']} (티커 {comp['ticker']}, 최종 갱신일 {date})\n\n"
                   f"현재 페이지:\n<<<\n{current}\n>>>\n\n신규 기사 요약:\n{items}\n\n"
                   "현재 페이지에 신규 항목을 통합해 전체 페이지를 다시 출력하라. "
                   "기존 항목은 유지하고 중복은 병합하라.")
         try:
-            md = client.complete("company", system, prompt, max_tokens=4000).strip()
-            md = md.removeprefix("```markdown").removeprefix("```").removesuffix("```").strip()
+            md = _clean_md(client.complete("company", system, prompt, max_tokens=4000))
             wiki.write_page(f'companies/{comp["slug"]}', md,
                             f'company page update {comp["name"]} (+{len(arts)})')
             wiki.archive_company_overflow(comp["slug"])

@@ -114,12 +114,17 @@ def load_raw(raw_path: str) -> dict | None:
         return json.load(f)
 
 
-def match_companies(text: str, companies_cfg: list[dict]) -> list[str]:
-    """별칭 문자열 매칭 (0 토큰). LLM 트리아지 결과와 합집합으로 사용."""
+def match_companies(title_lead: str, body: str, companies_cfg: list[dict]) -> list[str]:
+    """별칭 문자열 매칭 (0 토큰). LLM 트리아지 결과와 합집합으로 사용.
+
+    본문에만 1회 등장하는 별칭은 무시 — 사진 크레딧("/구글 AI Gemini") 같은
+    스치는 언급이 무관 기사를 관심기업에 오태그하는 것 방지.
+    제목/리드 등장 또는 본문 2회 이상만 인정.
+    """
     found = []
     for c in companies_cfg:
         for alias in c.get("aliases", [c["name"]]):
-            if alias and alias in text:
+            if alias and (alias in title_lead or body.count(alias) >= 2):
                 found.append(c["name"])
                 break
     return found

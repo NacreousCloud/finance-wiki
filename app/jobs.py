@@ -51,13 +51,14 @@ def collect(cfg: dict, target_date: str | None = None,
             if art is None:
                 continue
             published = art["published_at"] or it.published_at
-            text_for_match = f'{art["title"]} {it.lead} {art["body_text"]}'
             aid = db.insert_article({
                 "url": it.url, "source_key": source["key"],
                 "title": art["title"] or it.title, "lead": it.lead,
                 "published_at": published, "raw_path": art["raw_path"],
                 "thumb": it.thumb, "images": art["images"],
-                "companies": match_companies(text_for_match, cfg.get("companies", [])),
+                "companies": match_companies(f'{art["title"]} {it.lead}',
+                                             art["body_text"],
+                                             cfg.get("companies", [])),
             })
             if aid:
                 ok += 1
