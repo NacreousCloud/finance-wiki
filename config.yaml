@@ -9,22 +9,16 @@ sources:
   - key: economy
     name: 경제
     list_urls:
-      - https://www.hankyung.com/all-news-economy
+      - https://www.hankyung.com/economy
+      - https://www.hankyung.com/realestate
   - key: koreamarket
     name: 증권(코리아마켓)
     list_urls:
-      - https://www.hankyung.com/koreamarket/news/all-news
+      - https://www.hankyung.com/
   - key: globalmarket
     name: 글로벌마켓
     list_urls:
-      - https://www.hankyung.com/globalmarket/news-wallstreet-now
-      - https://www.hankyung.com/globalmarket/global-issues
-      - https://www.hankyung.com/globalmarket/global-macro
-      - https://www.hankyung.com/globalmarket/global-industry
-      - https://www.hankyung.com/globalmarket/global-equity-market
-      - https://www.hankyung.com/globalmarket/global-bond-market
-      - https://www.hankyung.com/globalmarket/global-forex-market
-      - https://www.hankyung.com/globalmarket/global-commodities
+      - https://www.hankyung.com/globalmarket
 
 companies:
   - name: 삼성전자
@@ -47,9 +41,10 @@ indices:
   - { name: "S&P 500", ticker: "^GSPC" }
 
 llm:
-  mode: auto               # auto | sdk | cli
+  mode: openrouter               # auto | sdk | cli | openrouter
   model_sdk: claude-sonnet-5
   model_cli: sonnet
+  model_openrouter: openrouter/free
   triage_batch: 50         # Stage A 배치 크기
   summary_batch: 8         # Stage B 배치 크기
   max_lead_chars: 200      # 트리아지에 보내는 리드 길이

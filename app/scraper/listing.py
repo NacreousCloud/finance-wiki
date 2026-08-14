@@ -54,24 +54,69 @@ def _parse_date(text: str) -> str:
 def parse_list_page(html: str, source_key: str) -> list[ListItem]:
     soup = BeautifulSoup(html, "lxml")
     items: list[ListItem] = []
+    seen_urls: set[str] = set()
+
     for node in soup.select(".news-item"):
-        a = node.select_one(".news-tit a")
+        a = node.select_one(".news-tit a") or node.select_one("a[href*='/article/']")
         if not a or not a.get("href"):
             continue
         url = a["href"].split("?")[0]
-        if "/article/" not in url:
+        if not url.startswith("http"):
+            url = f"https://www.hankyung.com{url}"
+        if "/article/" not in url or url in seen_urls:
             continue
+        seen_urls.add(url)
         lead = node.select_one(".lead")
-        date = node.select_one(".txt-date")
-        thumb = node.select_one(".thumb img")
+        date = node.select_one(".txt-date") or node.select_one(".date")
+        thumb = node.select_one(".thumb img") or node.select_one("img")
+        title = a.get_text(strip=True)
+        if not title:
+            continue
         items.append(ListItem(
             url=url,
-            title=a.get_text(strip=True),
+            title=title,
             lead=lead.get_text(strip=True) if lead else "",
             published_at=_parse_date(date.get_text(strip=True) if date else ""),
             thumb=(thumb.get("src") or "") if thumb else "",
             source_key=source_key,
         ))
+
+    for a in soup.find_all("a", href=True):
+        href = a["href"].split("?")[0]
+        if "/article/" not in href:
+            continue
+        url = href if href.startswith("http") else f"https://www.hankyung.com{href}"
+        if url in seen_urls:
+            continue
+        title = a.get_text(strip=True)
+        if not title or len(title) < 4 or title in ("기사상세", "관련기사", "더보기"):
+            continue
+        seen_urls.add(url)
+
+        parent = a.find_parent(["li", "div", "article"])
+        lead_text = ""
+        date_text = ""
+        thumb_url = ""
+        if parent:
+            lead_el = parent.select_one(".lead, .txt-lead, p.txt")
+            if lead_el:
+                lead_text = lead_el.get_text(strip=True)
+            date_el = parent.select_one(".txt-date, .date, span.time")
+            if date_el:
+                date_text = date_el.get_text(strip=True)
+            img_el = parent.select_one("img")
+            if img_el and img_el.get("src"):
+                thumb_url = img_el["src"]
+
+        items.append(ListItem(
+            url=url,
+            title=title,
+            lead=lead_text,
+            published_at=_parse_date(date_text),
+            thumb=thumb_url,
+            source_key=source_key,
+        ))
+
     return items
 
 

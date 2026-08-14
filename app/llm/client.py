@@ -27,12 +27,20 @@ class LLMClient:
         llm = cfg["llm"]
         self.model_sdk = llm.get("model_sdk", "claude-sonnet-5")
         self.model_cli = llm.get("model_cli", "sonnet")
+        self.model_openrouter = llm.get("model_openrouter", "google/gemini-2.0-flash-lite-001:free")
         mode = llm.get("mode", "auto")
         if mode == "auto":
-            mode = "sdk" if os.environ.get("ANTHROPIC_API_KEY") else "cli"
+            if os.environ.get("OPENROUTER_API_KEY"):
+                mode = "openrouter"
+            elif os.environ.get("ANTHROPIC_API_KEY"):
+                mode = "sdk"
+            else:
+                mode = "cli"
         self.mode = mode
         if self.mode == "cli" and not shutil.which("claude"):
-            raise LLMError("claude CLI not found and no ANTHROPIC_API_KEY")
+            raise LLMError("claude CLI not found and no ANTHROPIC_API_KEY / OPENROUTER_API_KEY")
+        if self.mode == "openrouter" and not os.environ.get("OPENROUTER_API_KEY"):
+            raise LLMError("OPENROUTER_API_KEY environment variable is missing")
 
     def complete(self, stage: str, system: str, prompt: str, max_tokens: int = 4000) -> str:
         last_err = None
@@ -40,6 +48,8 @@ class LLMClient:
             try:
                 if self.mode == "sdk":
                     return self._sdk(stage, system, prompt, max_tokens)
+                elif self.mode == "openrouter":
+                    return self._openrouter(stage, system, prompt, max_tokens)
                 return self._cli(stage, system, prompt)
             except Exception as e:
                 last_err = e
@@ -65,6 +75,48 @@ class LLMClient:
                      + (getattr(resp.usage, "cache_read_input_tokens", 0) or 0),
                      resp.usage.output_tokens)
         return "".join(b.text for b in resp.content if b.type == "text")
+
+    def _openrouter(self, stage: str, system: str, prompt: str, max_tokens: int) -> str:
+        import requests
+        api_key = os.environ.get("OPENROUTER_API_KEY")
+        if not api_key:
+            raise LLMError("OPENROUTER_API_KEY environment variable is missing")
+
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/finance-wiki",
+            "X-Title": "finance-wiki",
+        }
+        payload = {
+            "model": self.model_openrouter,
+            "max_tokens": max_tokens,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+        }
+
+        res = requests.post("https://openrouter.ai/api/v1/chat/completions", headers=headers, json=payload, timeout=120)
+        if res.status_code != 200:
+            raise LLMError(f"OpenRouter API error status={res.status_code}: {res.text[:500]}")
+
+        data = res.json()
+        if "error" in data:
+            raise LLMError(f"OpenRouter API error: {data['error']}")
+
+        choices = data.get("choices", [])
+        if not choices:
+            raise LLMError("OpenRouter API returned empty choices")
+
+        content = choices[0].get("message", {}).get("content", "") or ""
+
+        usage = data.get("usage") or {}
+        in_tokens = usage.get("prompt_tokens") or usage.get("input_tokens") or 0
+        out_tokens = usage.get("completion_tokens") or usage.get("output_tokens") or 0
+        db.add_usage(stage, "openrouter", self.model_openrouter, in_tokens, out_tokens)
+
+        return content
 
     def _cli(self, stage: str, system: str, prompt: str) -> str:
         # CLI 경로는 system 플래그 호환성 문제를 피해 프롬프트에 병합
