@@ -3,17 +3,38 @@
 경제 뉴스를 매일 스크랩하여 [llm-wiki 패턴](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)으로
 정리·분류하는 로컬 웹 서비스. 뉴스 뷰어, 관심기업 분석(호재/악재/전망), 주가 차트, 대시보드 제공.
 
-## 실행
+## 실행 및 환경 설정
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --port 8400
-# → http://127.0.0.1:8400
-```
+1. **가상환경 구축 및 패키지 설치**:
+   ```bash
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
 
-LLM 처리: `ANTHROPIC_API_KEY` 있으면 anthropic SDK, 없으면 `claude` CLI(-p 헤드리스)를 사용.
-모델은 sonnet 고정 (`config.yaml`의 `llm` 섹션).
+2. **환경 변수 설정 (`.env`)**:
+   프로젝트 루트에 `.env` 파일을 생성하고 사용할 LLM API Key를 입력합니다.
+   ```env
+   # OpenRouter API 사용 시 (추천 - openrouter/free 등 무료 모델 이용 가능)
+   OPENROUTER_API_KEY=sk-or-v1-your_openrouter_api_key
+
+   # 또는 Anthropic SDK 직접 사용 시
+   # ANTHROPIC_API_KEY=your_anthropic_api_key
+   ```
+
+3. **서버 실행**:
+   ```bash
+   # .env 환경 변수를 읽어오며 서버 구동
+   export $(cat .env | xargs) && .venv/bin/uvicorn app.main:app --port 8400
+   # → http://127.0.0.1:8400
+   ```
+
+### LLM 모드 안내 (`config.yaml` 설정)
+
+- `mode`: `auto` | `openrouter` | `sdk` | `cli`
+  - `auto`: `OPENROUTER_API_KEY` 존재 시 OpenRouter 모드 -> `ANTHROPIC_API_KEY` 존재 시 Anthropic SDK 모드 -> 없을 경우 로컬 `claude` CLI(-p 헤드리스) 순으로 자동 선택
+  - `openrouter`: OpenRouter REST API 연동 (`model_openrouter: openrouter/free` 기본 지원)
+  - `sdk`: Anthropic Python SDK 연동 (`model_sdk: claude-sonnet-5`)
+  - `cli`: 로컬 설치된 `claude` CLI를 활용 (`model_cli: sonnet`)
 
 ## 구조 (llm-wiki 3계층)
 
